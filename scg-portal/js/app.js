@@ -1091,9 +1091,14 @@
       "<li><span>3</span><div><h3>Shine at the interview</h3><p>Two panels of SCG and industry interviewers score each candidate.</p></div></li>" +
       '<li class="gold"><span>' + icon("star") + "</span><div><h3>Join the Top " + N + "</h3><p>The " + N + " finalists are matched with their mentor and this page opens for them.</p></div></li></ol>" +
       (me.role === "admin" ? "" : '<a class="btn primary" href="#/modules/final">See how scoring works</a>') + "</section>" +
-      '<section class="card"><h2 class="card-h">What the Top ' + N + " get</h2><ul class=\"t10-perks\">" +
+      '<div class="t10-col"><section class="card"><h2 class="card-h">What the Top ' + N + " get</h2><ul class=\"t10-perks\">" +
       ["A senior HSE mentor, one-on-one, for three months", "Saturday trainings and Sunday webinars", "Monthly progress presentations to the SCG community", "A legacy project with the other finalists", "A chance to be named a Programme Winner, with certification scholarships"]
-        .map((p) => "<li>" + icon("star") + "<span>" + p + "</span></li>").join("") + "</ul></section></div>";
+        .map((p) => "<li>" + icon("star") + "<span>" + p + "</span></li>").join("") + "</ul></section>" +
+      (me.role === "admin" ? "" :
+        '<section class="t10-luck"><h2><span class="t10-luck-ic" aria-hidden="true">' + icon("star") + "</span>Good luck, " + esc(firstName(me.full_name)) + "!</h2>" +
+        "<p>Every session you attend and every course you finish brings you closer to the Top " + N + ". We're rooting for you.</p>" +
+        '<p class="t10-sign">The SCG Mentorship team</p></section>') +
+      "</div></div>";
   }
 
   // ------------------------------------------------------------------ profile

@@ -672,6 +672,12 @@ ul.plain b { color: var(--ink); }
 .t10-perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .t10-perks li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; }
 .t10-perks .ic, .t10-weights .ic { color: var(--gold); margin-top: 3px; }
+.t10-luck { padding: 22px 24px; border-radius: 16px; background: var(--gold-bg); border: 1px solid #f1dc9c; }
+.t10-luck h2 { display: flex; align-items: center; gap: 12px; font-size: 20px; margin: 0 0 12px; }
+.t10-luck-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #3d2a00; background: linear-gradient(150deg, #fbe39a, var(--gold-2)); }
+.t10-luck-ic .ic { width: 18px; height: 18px; }
+.t10-luck p { margin: 0; color: #5e5545; }
+.t10-luck .t10-sign { margin-top: 12px; font-size: 15px; font-weight: 600; color: #8a6200; }
 .t10-phases { list-style: none; margin: 0; padding: 0; display: grid; }
 .t10-phases li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .t10-phases li:first-child { border-top: 0; padding-top: 0; }
