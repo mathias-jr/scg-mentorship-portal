@@ -243,8 +243,23 @@ window.Store = (function () {
       }
       return data;
     }
-    const signedIn = (r, remember) => { setToken(r.token, remember); return r.user; };
-    const db = (op, table, rest) => call("/db", { op, table, ...rest });
+    // Recent reads are kept in memory for a short while, so moving between tabs is instant.
+    // Any change, upload, sign-in or sign-out empties it, so nobody sees data older than a change they made.
+    // Nothing is stored in the browser: it lives only as long as the page is open.
+    const CACHE_MS = 60000;
+    const cache = new Map();
+    const forget = () => cache.clear();
+    const copy = (v) => JSON.parse(JSON.stringify(v));
+    const signedIn = (r, remember) => { forget(); setToken(r.token, remember); return r.user; };
+    async function db(op, table, rest) {
+      if (op !== "select") { forget(); try { return await call("/db", { op, table, ...rest }); } finally { forget(); } }
+      const key = JSON.stringify([table, rest]);
+      const hit = cache.get(key);
+      if (hit && Date.now() - hit.at < CACHE_MS) return copy(await hit.p);
+      const entry = { at: Date.now(), p: call("/db", { op, table, ...rest }) };
+      cache.set(key, entry);
+      try { return copy(await entry.p); } catch (e) { if (cache.get(key) === entry) cache.delete(key); throw e; }
+    }
 
     return {
       mode: "live",
@@ -263,7 +278,7 @@ window.Store = (function () {
       async verifyEmail(email, code, remember) { return signedIn(await call("/auth/verify", { email: norm(email), code, remember: !!remember }), remember); },
       async resendCode(email, purpose) { await call("/auth/resend", { email: norm(email), purpose }); },
       async signIn(email, password, remember) { return signedIn(await call("/auth/login", { email: norm(email), password, remember: !!remember }), remember); },
-      async signOut() { try { await call("/auth/logout"); } catch (e) { /* already signed out */ } clearToken(); },
+      async signOut() { forget(); try { await call("/auth/logout"); } catch (e) { /* already signed out */ } clearToken(); },
       // Forgotten password: emails a code, then the code and a new password sign in.
       async resetPassword(email) { await call("/auth/forgot", { email: norm(email) }); },
       async confirmReset(email, code, password, remember) { return signedIn(await call("/auth/reset", { email: norm(email), code, password, remember: !!remember }), remember); },
@@ -281,14 +296,15 @@ window.Store = (function () {
       },
       async upload(bucket, path, file) {
         const type = checkFile(bucket, file);
+        forget();
         await call("/files/" + bucket + "/" + path.split("/").map(encodeURIComponent).join("/"), null, { raw: file, type });
         return path;
       },
-      async removeFile(bucket, path) { await call("/files/delete", { bucket, path }); },
+      async removeFile(bucket, path) { forget(); await call("/files/delete", { bucket, path }); },
       async fileUrl(bucket, path) {
         try { return (await call("/files/link", { bucket, path })).url; } catch (e) { return null; }
       },
-      onAuthChange(cb) { onSignedOut = () => cb("SIGNED_OUT"); },
+      onAuthChange(cb) { onSignedOut = () => { forget(); cb("SIGNED_OUT"); }; },
     };
   }
 

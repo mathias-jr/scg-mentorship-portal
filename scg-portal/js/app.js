@@ -490,14 +490,27 @@
   // account menu on desktop and in the bottom bar on phones.
   const NAV = [["home", "Home", "home"], ["modules", "Modules", "book"], ["library", "Library", "folder"]];
 
+  // The header stays in place while moving between pages; it's only rebuilt when the signed-in person changes.
+  const shellKey = () => [me.id, me.email, me.full_name, me.role, me.cohort].join("|");
+  const hasShell = () => app.dataset.shell === shellKey() && !!$("#content", app);
   function shell(route) {
+    app.className = route === "profile" ? "" : route === "home" ? "wide home" : "wide";
+    if (hasShell()) {
+      const menu = $("#meMenu", app); if (menu && !menu.hidden) { menu.hidden = true; $("#meBtn", app).setAttribute("aria-expanded", "false"); }
+      $$(".nav a", app).forEach((a) => {
+        const on = a.getAttribute("href") === "#/" + route;
+        a.classList.toggle("active", on);
+        if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      });
+      return $("#content", app);
+    }
     // The gold Top 10 tab is locked for this release. What finalists get is decided before March 2027 (see LATER.md).
     const top = ["top10", "Top " + RULES.finalistPlaces, "lock", "gold"];
     const items = NAV.concat([top]).concat(me.role === "admin" ? [["admin", "Admin", "shield"]] : []);
     const links = items.map(([r, label, ic, cls]) =>
       '<a href="#/' + r + '" class="' + (route === r ? "active " : "") + (cls || "") + '"' + (route === r ? ' aria-current="page"' : "") +
       (r === "top10" ? ' aria-label="' + label + ', locked"' : "") + ">" + icon(ic) + "<span>" + label + "</span></a>").join("");
-    app.className = route === "profile" ? "" : route === "home" ? "wide home" : "wide";
+    app.dataset.shell = shellKey();
     app.innerHTML =
       '<header class="top"><div class="top-in"><a class="brand hpill" href="#/home">' + logo() + "<span>" + esc(CFG.schoolName) + "</span></a>" +
       '<nav class="nav" aria-label="Main">' + links + "</nav>" +
@@ -506,12 +519,31 @@
       '<div class="me-menu" id="meMenu" hidden><div class="me-id"><b>' + esc(me.full_name || me.email) + "</b><small>" + esc(me.email) + "</small><small>" +
       (me.role === "admin" ? "Administrator" : "Mentee, " + esc(me.cohort || CFG.cohort)) + '</small></div><a href="#/profile">Your profile</a>' +
       '<button id="logout">Sign out</button></div></div></div></header>' +
-      '<main class="content" id="content"><div class="loading"><span></span>Loading</div></main>' + demoBar();
+      '<main class="content" id="content"></main>' + demoBar();
     bindDemoBar();
     $("#logout").onclick = guard(async () => { await store.signOut(); me = null; go("login"); });
     const btn = $("#meBtn"), menu = $("#meMenu");
     btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
     return $("#content");
+  }
+
+  // Page outline shown only when a page takes a while to load (a slow connection).
+  // Grey shapes roughly where the page's content will appear.
+  function skeleton(route) {
+    const line = (w) => '<i class="sk" style="width:' + w + '"></i>';
+    const card = (n, cls) => '<div class="sk-card ' + (cls || "") + '">' + line("45%") + Array.from({ length: n }, (_, i) => line(["100%", "88%", "94%", "70%", "82%"][i % 5])).join("") + "</div>";
+    const head = '<div class="sk-head">' + '<i class="sk sk-title"></i>' + line("min(520px, 80%)") + "</div>";
+    const body = {
+      home: '<i class="sk sk-hero"></i><div class="sk-grid">' + card(4) + card(3) + "</div>",
+      modules: '<div class="sk-split"><div class="sk-card">' + Array.from({ length: 6 }, () => '<i class="sk sk-row"></i>').join("") + "</div>" + card(5) + "</div>",
+      library: '<i class="sk sk-bar"></i><div class="sk-card">' + Array.from({ length: 6 }, () => '<i class="sk sk-row"></i>').join("") + "</div>",
+      admin: '<i class="sk sk-bar"></i><div class="sk-card">' + Array.from({ length: 7 }, () => '<i class="sk sk-row"></i>').join("") + "</div>",
+    }[route] || '<div class="sk-grid">' + card(4) + card(3) + "</div>";
+    const el = document.createElement("div");
+    el.className = "skel";
+    el.setAttribute("aria-busy", "true");
+    el.innerHTML = '<span class="sr" role="status">Loading</span>' + (route === "home" ? "" : head) + body;
+    return el;
   }
 
   async function loadMine() {
@@ -1141,13 +1173,22 @@
   async function viewAdmin(el, tab) {
     tab = ADMIN_TABS.some((t) => t[0] === tab) ? tab : "qualified";
     const picker = '<label class="cohort-pick"><span>Cohort</span><select id="cohortSel">' + COHORTS.map((c) => '<option' + (c.name === COH.name ? " selected" : "") + ">" + esc(c.name) + (c.name === CFG.cohort ? " (current)" : "") + "</option>").join("") + "</select></label>";
-    el.innerHTML = pageHead("Admin", "Manage who can join, check certificates, record attendance and keep content up to date for " + esc(COH.name) + ".", picker) +
-      '<nav class="tabs" aria-label="Admin sections">' + ADMIN_TABS.map(([k, l]) => '<a href="#/admin/' + k + '" class="' + (k === tab ? "on" : "") + '">' + l + "</a>").join("") +
-      '</nav><div id="atab"><div class="loading"><span></span>Loading</div></div>';
-    $("#cohortSel", el).onchange = (e) => { remember("admin_cohort", e.target.value); render(); };
-    const box = $("#atab", el);
-    const reload = () => viewAdmin(el, tab);
-    await ADMIN[tab](box, reload);
+    // The section draws into a box that isn't on the page yet; the whole Admin page appears once the
+    // section has its content (see render()), so switching sections doesn't flash a loader.
+    const box = document.createElement("div");
+    box.id = "atab";
+    let placed = false;
+    const place = () => {
+      if (placed) return; placed = true; watch.disconnect();
+      el.innerHTML = pageHead("Admin", "Manage who can join, check certificates, record attendance and keep content up to date for " + esc(COH.name) + ".", picker) +
+        '<nav class="tabs" aria-label="Admin sections">' + ADMIN_TABS.map(([k, l]) => '<a href="#/admin/' + k + '" class="' + (k === tab ? "on" : "") + '">' + l + "</a>").join("") + "</nav>";
+      el.appendChild(box);
+      $("#cohortSel", el).onchange = (e) => { remember("admin_cohort", e.target.value); render(); };
+    };
+    const watch = new MutationObserver(place);
+    watch.observe(box, { childList: true });
+    const reload = () => ADMIN[tab](box, reload);
+    try { await ADMIN[tab](box, reload); } finally { place(); }
   }
 
   async function loadAll() {
@@ -1689,17 +1730,44 @@
     // Show the mentee's own cohort; admins see the cohort they picked in Admin.
     if (me.role === "admin") { const pick = remember("admin_cohort"); useCohort(COHORTS.some((c) => c.name === pick) ? pick : CFG.cohort); }
     else useCohort(me.cohort || CFG.cohort);
+    // The next page is drawn off-screen and swapped in as soon as it has content, so the current page
+    // stays visible meanwhile (no flash of a loader on every tab change). Only if it takes longer than
+    // SLOW_MS does the page outline appear. On the very first load the SCG logo screen stays instead.
     const seq = ++renderSeq;
-    const el = shell(route);
-    try { await VIEWS[route](el, sub); }
+    const booting = !!$(".boot", app);
+    const view = document.createElement("div");
+    let shown = false, slow = 0;
+    const reveal = () => {
+      if (shown || seq !== renderSeq) return;
+      shown = true; clearTimeout(slow); watch.disconnect();
+      shell(route).replaceChildren(view);
+      window.scrollTo(0, 0);
+    };
+    const watch = new MutationObserver(reveal);
+    watch.observe(view, { childList: true });
+    if (!booting) slow = setTimeout(() => { if (!shown && seq === renderSeq) shell(route).replaceChildren(skeleton(route)); }, SLOW_MS);
+    try { await VIEWS[route](view, sub); }
     catch (err) {
       console.error(err);
       if (seq === renderSeq) {
-        el.innerHTML = '<div><h2>Something went wrong</h2><p class="muted">' + esc(err.message) + '</p><button class="btn" type="button" data-reload>Try again</button></div>';
-        $("[data-reload]", el).onclick = () => location.reload();
+        view.innerHTML = '<div><h2>Something went wrong</h2><p class="muted">' + esc(err.message) + '</p><button class="btn" type="button" data-reload>Try again</button></div>';
+        $("[data-reload]", view).onclick = () => location.reload();
       }
     }
-    window.scrollTo(0, 0);
+    finally { reveal(); }
+    if (booting && seq === renderSeq) prefetch();
+  }
+  const SLOW_MS = 450;
+
+  // After the first page, quietly load what the other tabs need, so opening them is instant.
+  function prefetch() {
+    if (!store || store.mode !== "live") return;
+    setTimeout(() => Promise.all([
+      loadMine(),
+      store.select("settings", {}),
+      store.select("library_items", {}, { order: "created_at", asc: false }),
+      store.select("announcements", {}, { order: "created_at", asc: false }),
+    ]).catch(() => { /* the tab will load it when opened */ }), 400);
   }
 
   async function start() {
