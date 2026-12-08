@@ -18,4 +18,4 @@ To run the API locally (Node.js 22.5 or newer), see "Testing on your own compute
 
 ## Reporting a security problem
 
-Please don't open a public issue. Email the SCG team instead (the address is on the portal's sign-in page).
+Please don't open a public issue. Use **Security → Report a vulnerability** on this repository, which reaches the maintainers privately.
