@@ -1,0 +1,22 @@
+# Cloudflare Worker settings, used when deploying with:  npx wrangler deploy
+# (You can also paste worker.js into the Cloudflare dashboard instead. See SETUP.md.)
+# This file is public (it's in the GitHub repo): never put keys, emails or database addresses here.
+name = "scg-portal-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+MAIL_FROM_NAME = "SCG Mentorship School"
+# The portal's address(es), comma-separated, no slash at the end.
+ALLOWED_ORIGINS = "https://scg-portal.scg-mentorship.workers.dev"
+
+# Everything else is set with  npx wrangler secret put NAME  so it stays out of this file:
+#   TURSO_URL, TURSO_TOKEN, APP_SECRET, BREVO_API_KEY, MAIL_FROM
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "scg-portal-files"
+
+[observability]
+enabled = true

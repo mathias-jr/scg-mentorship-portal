@@ -1,0 +1,23 @@
+# Allow-list: only the folders below go to GitHub. Everything else in this folder
+# (handover notes, the later list, Figma backups, presentations, spreadsheets, mentee lists)
+# stays on this computer. Add a folder here only if it holds no personal data and no secrets.
+/*
+!/.gitignore
+!/README.md
+!/scg-portal/
+!/scg-api/
+!/dev-tools/
+
+# Never commit these, wherever they are
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+.wrangler/
+node_modules/
+scg-api/dev/data/
+*.xlsx
+*.xls
+*.csv
+!scg-portal/samples/zoom-participants-sample.csv

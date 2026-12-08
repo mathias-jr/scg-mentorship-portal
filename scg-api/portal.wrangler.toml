@@ -1,0 +1,9 @@
+# Publishes the website (the scg-portal folder) as static files on Cloudflare.
+# Deploy from the scg-api folder with:  npx wrangler deploy -c portal.wrangler.toml
+# Files listed in scg-portal/.assetsignore are not published. Security headers come from scg-portal/_headers.
+name = "scg-portal"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "../scg-portal"

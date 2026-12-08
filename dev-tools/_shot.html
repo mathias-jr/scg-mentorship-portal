@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SCG Mentorship School Portal</title>
+  <link rel="icon" type="image/png" href="assets/scg-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>.demo-bar, .demo-box { display: none !important; }</style>
+  <script>
+    // TEMPORARY page used only to take presentation screenshots with sample data.
+    // Pretends today is 10 Feb 2027 (week 6 of Cohort 4).
+    (function () {
+      const FIX = new Date((new URLSearchParams(location.search).get("d") || "2027-02-10") + "T10:00:00").getTime(), RD = Date;
+      class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(FIX); } static now() { return FIX; } }
+      window.Date = FD;
+    })();
+  </script>
+</head>
+<body>
+  <div id="app"><div class="boot"><span></span></div></div>
+  <div id="toasts" aria-live="polite"></div>
+  <script src="js/config.js"></script>
+  <script src="js/seed.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+  (async function () {
+    const q = new URLSearchParams(location.search);
+    const role = q.get("role") || "", route = q.get("route") || "login", act = q.get("act") || "";
+    const s = await window.Store.init();
+    s.resetDemo();
+    const T = (d) => new Date(d + "T09:00:00Z").toISOString();
+
+    // Sample mentees (fictional).
+    const extra = [
+      ["kojo.mensah@demo.scg", "Kojo Mensah"], ["esi.appiah@demo.scg", "Esi Appiah"], ["nana.boakye@demo.scg", "Nana Ama Boakye"],
+      ["kwesi.ofori@demo.scg", "Kwesi Ofori"], ["adwoa.frimpong@demo.scg", "Adwoa Frimpong"], ["fiifi.quayson@demo.scg", "Fiifi Quayson"],
+      ["selorm.agbeko@demo.scg", "Selorm Agbeko"], ["akosua.darko@demo.scg", "Akosua Darko"], ["yaw.antwi@demo.scg", "Yaw Antwi"],
+      ["afia.sarpong@demo.scg", "Afia Sarpong"], ["mawuli.dzeble@demo.scg", "Mawuli Dzeble"], ["abena.osei@demo.scg", "Abena Osei"],
+    ];
+    const notYet = [["kofi.adjei@demo.scg", "Kofi Adjei"], ["edem.kpodo@demo.scg", "Edem Kpodo"], ["rita.amponsah@demo.scg", "Rita Amponsah"], ["samuel.tetteh@demo.scg", "Samuel Tetteh"]];
+    await s.upsert("allowlist", extra.concat(notYet).map(([email, full_name]) => ({ email, full_name, role: "member", cohort: "Cohort 4" })));
+    await s.insert("profiles", extra.map(([email, full_name], i) => ({ id: "m" + i, email, full_name, phone: "", role: "member", cohort: "Cohort 4", created_at: T("2026-12-0" + (1 + (i % 9))) })));
+
+    const profiles = await s.select("profiles", {});
+    const ama = profiles.find((p) => p.email === "ama.mensah@demo.scg").id;
+    const yaw = profiles.find((p) => p.email === "yaw.asante@demo.scg").id;
+    await s.update("profiles", { id: ama }, { phone: "024 555 0182" });
+
+    // Sessions 1-6 have happened; session 7 is this Saturday.
+    for (let n = 1; n <= 6; n++) {
+      const id = "s0" + n;
+      await s.update("sessions", { id }, { recording_url: "https://drive.google.com/file/d/sample-recording-" + n, slides_url: "https://drive.google.com/file/d/sample-slides-" + n });
+    }
+    await s.update("sessions", { id: "s07" }, { join_url: "https://us06web.zoom.us/j/81234567890" });
+    if (q.get("t")) for (const x of await s.select("sessions", {})) await s.update("sessions", { id: x.id }, { start_time: q.get("t") });
+
+    // Attendance with minutes (from Zoom reports). Threshold 75% of 120 min = 90 min.
+    const att = [];
+    const add = (uid, sid, m) => att.push({ session_id: sid, user_id: uid, minutes: m, present: m >= 90 });
+    [[1, 112], [2, 118], [3, 104], [4, 41], [5, 109], [6, 117]].forEach(([n, m]) => add(ama, "s0" + n, m));
+    [[1, 120], [2, 96], [3, 0], [4, 111], [5, 88], [6, 119]].forEach(([n, m]) => m && add(yaw, "s0" + n, m));
+    extra.forEach((_, i) => {
+      for (let n = 1; n <= 6; n++) {
+        const r = (i * 37 + n * 53) % 100;
+        if (r < 12) continue; // absent
+        add("m" + i, "s0" + n, r < 22 ? 25 + r : 92 + (r % 28));
+      }
+    });
+    await s.upsert("attendance", att);
+
+    // Self-paced courses.
+    const prog = [
+      [ama, "c1", "verified", "2026-12-14"], [ama, "c2", "verified", "2027-01-11"], [ama, "c3", "submitted", "2027-02-08"], [ama, "c4", "in_progress", "2027-02-09"],
+      [yaw, "c1", "verified", "2026-12-20"], [yaw, "c2", "verified", "2027-01-05"], [yaw, "c3", "verified", "2027-01-25"],
+    ];
+    extra.forEach((_, i) => {
+      const done = (i * 7) % 5;
+      for (let c = 1; c <= done; c++) prog.push(["m" + i, "c" + c, "verified", "2027-01-1" + c]);
+      if (i % 3 === 0) prog.push(["m" + i, "c" + (done + 1), "submitted", "2027-02-0" + (1 + (i % 8))]);
+      else if (i % 4 === 1) prog.push(["m" + i, "c" + (done + 1), "rejected", "2027-02-03"]);
+    });
+    await s.upsert("course_progress", prog.map(([user_id, course_id, status, d]) => ({
+      user_id, course_id, status, updated_at: T(d), certificate_path: status === "verified" || status === "submitted" ? user_id + "/" + course_id + "-cert.pdf" : null,
+      note: status === "rejected" ? "The certificate doesn't show your name. Download it again from your iCompetent account." : "",
+    })));
+
+    // Library and news.
+    await s.insert("library_items", [
+      { title: "Session 6 recording: Risk Management Fundamentals", category: "Recordings", kind: "video", url: "https://drive.google.com/file/d/sample-recording-6", description: "", created_at: T("2027-02-07") },
+      { title: "Session 6 slides: Hazard Identification and Control", category: "Lecture Slides", kind: "slides", url: "https://drive.google.com/file/d/sample-slides-6", description: "", created_at: T("2027-02-07") },
+      { title: "Session 5 recording: Emotional Intelligence for Safety Leaders", category: "Recordings", kind: "video", url: "https://drive.google.com/file/d/sample-recording-5", description: "", created_at: T("2027-01-31") },
+      { title: "Ghana Labour Act 2003 (Act 651): health and safety sections", category: "Reading Materials", kind: "pdf", url: "https://example.com/labour-act.pdf", description: "", created_at: T("2027-01-28") },
+      { title: "Sample HSE CV and cover letter", category: "Reading Materials", kind: "doc", url: "https://example.com/sample-cv", description: "", created_at: T("2027-01-17") },
+    ]);
+    for (const a of await s.select("announcements", {})) await s.remove("announcements", { id: a.id });
+    await s.insert("announcements", [{ title: "Session 7 is this Saturday", body: "Incident Reporting, Root-Cause Analysis and Investigation Techniques, Saturday 13 February. The joining link is in Modules > Month 2 · February. Register on Zoom with the same email you use here.", created_at: T("2027-02-09") }]);
+
+    if (role) await s.demoSignIn(role);
+    history.replaceState(null, "", location.pathname + location.search + "#/" + route);
+
+    const app = document.createElement("script");
+    app.src = "js/app.js";
+    app.onload = () => setTimeout(runAct, 900);
+    document.body.appendChild(app);
+
+    function runAct() {
+      const $ = (x) => document.querySelector(x);
+      if (act === "register-ok" || act === "register-no") {
+        const f = $("#f1"); f.email.value = act === "register-ok" ? "kofi.adjei@demo.scg" : "someone.else@gmail.com";
+        f.requestSubmit();
+        if (act === "register-ok") setTimeout(() => { const f2 = $("#f2"); f2.full_name.value = "Kofi Adjei"; f2.phone.value = "055 123 4567"; }, 400);
+      }
+      if (act === "upload") { const b = $("[data-upload]"); if (b) b.click(); }
+      if (act === "menu") { const b = $("#meBtn"); if (b) b.click(); }
+      if (act === "zoom") {
+        fetch("samples/zoom-participants-sample.csv").then((r) => r.text()).then((t) => {
+          t = t.replace("Session 1: Orientation", "Session 6: Risk Management").replace(/01\/04\/2027/g, "02/06/2027");
+          const inp = $("#zoom"), dt = new DataTransfer();
+          dt.items.add(new File([t], "participants_81234567890.csv", { type: "text/csv" }));
+          inp.files = dt.files; inp.dispatchEvent(new Event("change"));
+        });
+      }
+      if (act === "open-last") { const d = document.querySelectorAll(".folds details"); if (d[0]) d[0].open = true; }
+      if (act === "bottom") window.scrollTo(0, document.body.scrollHeight);
+    }
+  })();
+  </script>
+</body>
+</html>
