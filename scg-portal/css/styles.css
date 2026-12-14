@@ -149,9 +149,8 @@ input[type=checkbox], input[type=radio] { min-height: 0; }
 
 /* first load: the SCG logo, gently pulsing. It fades in only if loading takes a moment. */
 .boot { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; background: var(--card); padding: 24px; }
-.boot-in { display: grid; justify-items: center; gap: 20px; animation: bootIn .35s ease .3s both; }
-.boot-logo { display: block; width: min(300px, 72vw); height: auto; animation: bootPulse 1.8s ease-in-out infinite; }
-.boot p { margin: 0; color: var(--muted); font-size: 15px; }
+.boot-in { animation: bootIn .35s ease .3s both; }
+.boot-logo { display: block; width: 72px; height: 72px; border-radius: 50%; object-fit: contain; animation: bootPulse 1.8s ease-in-out infinite; }
 @keyframes bootIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes bootPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .6; transform: scale(.985); } }
 
